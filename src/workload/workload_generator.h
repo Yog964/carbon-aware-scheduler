@@ -28,8 +28,9 @@ public:
     WorkloadGenerator();
     explicit WorkloadGenerator(const WorkloadConfig& config);
     
-    // Load config from JSON file
+    // Load config from JSON file or apply struct directly
     void load_config(const std::string& filepath);
+    void set_config(const WorkloadConfig& config);
     
     // Generate a single task at the given simulation time
     Task generate_task(double current_time);

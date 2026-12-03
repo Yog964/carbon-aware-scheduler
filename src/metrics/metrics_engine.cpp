@@ -24,6 +24,14 @@ void MetricsEngine::record_task_completed(const Task& task) {
     }
 }
 
+void MetricsEngine::record_task_finished(const Task& task) {
+    completed_count_++;
+    total_latency_ += (task.completion_time - task.arrival_time);
+    if (task.completion_time > task.deadline) {
+        record_deadline_violation(task);
+    }
+}
+
 void MetricsEngine::record_task_failed(const Task& task) {
     failed_count_++;
 }

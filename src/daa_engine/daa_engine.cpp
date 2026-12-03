@@ -70,6 +70,38 @@ SchedulingDecision DAAEngine::schedule(Task& task, double current_time) {
     }
 }
 
+bool DAAEngine::is_urgent_task(const Task& task, double current_time) const {
+    double slack = task.deadline - current_time - task.execution_duration;
+    return (slack <= urgency_threshold_);
+}
+
+std::vector<SchedulingDecision> DAAEngine::schedule_auto(Task& task, double current_time) {
+    std::vector<Node*> all_nodes = cloud_state_.get_all_nodes();
+    std::vector<Node*> feasible_nodes = filter_.filter(task, all_nodes);
+
+    if (feasible_nodes.empty()) {
+        return {{task.task_id, "", "", -1, "None", 0.0, 0.0, false}};
+    }
+
+    if (is_urgent_task(task, current_time)) {
+        return {schedule_urgent(task, current_time)};
+    }
+
+    flexible_batch_.push_back(&task);
+    if (flexible_batch_.size() >= static_cast<size_t>(batch_window_size_)) {
+        return schedule_batch(flexible_batch_, current_time);
+    }
+
+    return {};
+}
+
+std::vector<SchedulingDecision> DAAEngine::flush_batch(double current_time) {
+    if (flexible_batch_.empty()) {
+        return {};
+    }
+    return schedule_batch(flexible_batch_, current_time);
+}
+
 SchedulingDecision DAAEngine::schedule_urgent(Task& task, double current_time) {
     auto start_time = std::chrono::high_resolution_clock::now();
     std::vector<Node*> all_nodes = cloud_state_.get_all_nodes();
@@ -119,17 +151,23 @@ std::vector<SchedulingDecision> DAAEngine::schedule_batch(std::vector<Task*>& ta
     double time_ms = std::chrono::duration<double, std::milli>(end_time - start_time).count();
     
     // 3. Build SchedulingDecision for each assignment
-    for (Task* t : tasks) {
+    std::vector<Task*> batch_tasks = tasks;
+    for (Task* t : batch_tasks) {
         SchedulingDecision dec;
         dec.task_id = t->task_id;
         dec.algorithm_used = "MCMF+Dijkstra";
-        dec.scheduling_time_ms = time_ms / tasks.size(); // distribute time
+        dec.scheduling_time_ms = time_ms / batch_tasks.size(); // distribute time
+        dec.time_slot = -1;
+        dec.score = 0.0;
         
         if (result.assignments.count(t->task_id)) {
             auto node_slot = result.assignments[t->task_id];
             dec.node_id = node_slot.first;
             dec.time_slot = node_slot.second;
             dec.region_id = cloud_state_.get_node(dec.node_id).region_id;
+            if (result.assignment_scores.count(t->task_id)) {
+                dec.score = result.assignment_scores[t->task_id];
+            }
             dec.success = true;
         } else {
             dec.success = false;

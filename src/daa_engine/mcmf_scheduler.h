@@ -46,8 +46,10 @@ struct MCMFResult {
     bool success;
     double total_cost;
     double total_flow;
-    // task_id → (node_id, time_slot)
+    // task_id -> (node_id, time_slot)
     std::unordered_map<std::string, std::pair<std::string, int>> assignments;
+    // task_id -> composite edge score
+    std::unordered_map<std::string, double> assignment_scores;
 };
 
 class MCMFScheduler {

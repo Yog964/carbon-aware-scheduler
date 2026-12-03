@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <unordered_set>
 #include <string>
 #include <vector>
 #include "../models/task.h"
@@ -32,6 +33,7 @@ private:
     ResourceAllocator& allocator_;
 
     std::unordered_map<std::string, Task*> all_tasks_;
+    std::unordered_set<Task*> running_tasks_;
     
     int pending_count_ = 0;
     int running_count_ = 0;

@@ -22,6 +22,7 @@
 #include "metrics/metrics_engine.h"
 #include "baseline/baseline_scheduler.h"
 #include "server/server.h"
+#include "custom/custom_simulation.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -31,6 +32,10 @@
 using namespace carbongrid;
 
 int main(int argc, char* argv[]) {
+    if (argc >= 3 && std::string(argv[1]) == "--custom") {
+        return run_custom_simulation(argv[2]);
+    }
+
     Logger::get_instance().set_min_level(LogLevel::INFO);
     Logger::get_instance().log(LogLevel::INFO, "=== CarbonGrid - Carbon-Aware Cloud Scheduler ===");
 

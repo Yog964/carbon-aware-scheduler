@@ -17,7 +17,7 @@ MCMFResult MCMFScheduler::schedule_batch(const std::vector<Task*>& tasks,
                                          double current_time,
                                          int num_time_slots) {
     if (tasks.empty() || feasible_nodes.empty()) {
-        return {false, 0.0, 0.0, {}};
+        return {false, 0.0, 0.0, {}, {}};
     }
     
     auto graph_mapping = build_graph(tasks, feasible_nodes, carbon_engine, current_time, num_time_slots);
@@ -49,13 +49,23 @@ std::pair<FlowGraph, MCMFScheduler::GraphMapping> MCMFScheduler::build_graph(
     mapping.source = 0;
     mapping.sink = total_vertices - 1;
     
-    // Calculate avg task CPU for capacity estimation
-    double avg_task_cpu = 0;
+    // Calculate avg/min task CPU and RAM for capacity estimation
+    double avg_task_cpu = 0.0;
+    double avg_task_ram = 0.0;
+    double min_task_cpu = tasks[0]->cpu_required;
+    double min_task_ram = tasks[0]->ram_required;
     for (const Task* t : tasks) {
         avg_task_cpu += t->cpu_required;
+        avg_task_ram += t->ram_required;
+        min_task_cpu = std::min(min_task_cpu, t->cpu_required);
+        min_task_ram = std::min(min_task_ram, t->ram_required);
     }
-    if (num_tasks > 0) avg_task_cpu /= num_tasks;
-    if (avg_task_cpu == 0) avg_task_cpu = 1.0;
+    if (num_tasks > 0) {
+        avg_task_cpu /= num_tasks;
+        avg_task_ram /= num_tasks;
+    }
+    if (avg_task_cpu <= 0.0) avg_task_cpu = 1.0;
+    if (avg_task_ram <= 0.0) avg_task_ram = 1.0;
     
     // 4. Source -> Task edges
     for (int i = 0; i < num_tasks; ++i) {
@@ -68,21 +78,30 @@ std::pair<FlowGraph, MCMFScheduler::GraphMapping> MCMFScheduler::build_graph(
     for (int i = 0; i < num_tasks; ++i) {
         int task_vertex = 1 + i;
         for (int j = 0; j < num_nodes; ++j) {
+            if (!feasible_nodes[j]->is_available) continue;
+            if (feasible_nodes[j]->cpu_capacity < tasks[i]->cpu_required ||
+                feasible_nodes[j]->ram_capacity < tasks[i]->ram_required) {
+                continue;
+            }
             for (int k = 0; k < num_time_slots; ++k) {
+                if (k == 0 && !feasible_nodes[j]->can_fit(tasks[i]->cpu_required, tasks[i]->ram_required)) {
+                    continue;
+                }
                 int node_slot_vertex = 1 + num_tasks + (j * num_time_slots + k);
                 mapping.vertex_to_node_slot[node_slot_vertex] = {feasible_nodes[j]->node_id, k};
                 
-                // Estimate time for this slot
-                double slot_time = current_time + (k * 3600.0); // Assuming 1 hour slots for example
+                // Lookahead time for carbon intensity / electricity pricing across slots
+                double slot_time = current_time + (k * 1800.0);
                 
                 double intensity = carbon_engine.get_carbon_intensity(feasible_nodes[j]->region_id, slot_time);
                 double cost = carbon_engine.get_electricity_cost(feasible_nodes[j]->region_id, slot_time);
                 double renewable = carbon_engine.get_renewable_pct(feasible_nodes[j]->region_id, slot_time);
                 
-                NodeScore score = scoring_.compute(*tasks[i], *feasible_nodes[j], intensity, cost, renewable, slot_time);
+                NodeScore score = scoring_.compute(*tasks[i], *feasible_nodes[j], intensity, cost, renewable, current_time);
+                double slot_cost = score.total_score + (k * 0.005); // Slight tie-breaker favoring earlier slots when tied
                 
-                // Add edge with capacity 1 and cost = edge_cost
-                graph.add_edge(task_vertex, node_slot_vertex, 1.0, score.total_score);
+                // Add edge with capacity 1 and cost = slot_cost
+                graph.add_edge(task_vertex, node_slot_vertex, 1.0, slot_cost);
             }
         }
     }
@@ -92,9 +111,15 @@ std::pair<FlowGraph, MCMFScheduler::GraphMapping> MCMFScheduler::build_graph(
         for (int k = 0; k < num_time_slots; ++k) {
             int node_slot_vertex = 1 + num_tasks + (j * num_time_slots + k);
             
-            // Capacity based on how many tasks node can handle
-            double cpu_avail = feasible_nodes[j]->cpu_capacity - feasible_nodes[j]->cpu_used;
-            double capacity = std::max(1.0, std::floor(cpu_avail / avg_task_cpu));
+            double cpu_avail = (k == 0) ? feasible_nodes[j]->cpu_available() : feasible_nodes[j]->cpu_capacity;
+            double ram_avail = (k == 0) ? feasible_nodes[j]->ram_available() : feasible_nodes[j]->ram_capacity;
+            
+            double capacity = 0.0;
+            if (feasible_nodes[j]->is_available && cpu_avail >= min_task_cpu && ram_avail >= min_task_ram) {
+                double cpu_slots = std::floor(cpu_avail / avg_task_cpu);
+                double ram_slots = std::floor(ram_avail / avg_task_ram);
+                capacity = std::max(1.0, std::min(cpu_slots, ram_slots));
+            }
             
             graph.add_edge(node_slot_vertex, mapping.sink, capacity, 0.0);
         }
@@ -217,6 +242,7 @@ MCMFResult MCMFScheduler::extract_assignments(const FlowGraph& graph,
             if (edge.flow > 1e-9 && mapping.vertex_to_node_slot.count(edge.to)) {
                 auto node_slot = mapping.vertex_to_node_slot.at(edge.to);
                 result.assignments[task_id] = {node_slot.first, node_slot.second};
+                result.assignment_scores[task_id] = edge.cost;
                 break; // One task assigned to one node-slot
             }
         }

@@ -26,6 +26,16 @@ void WorkloadGenerator::load_config(const std::string& filepath) {
     // In a full implementation, parse JSON here
 }
 
+void WorkloadGenerator::set_config(const WorkloadConfig& config) {
+    config_ = config;
+    current_rate_ = clamp(config_.default_tasks_per_sec, config_.min_tasks_per_sec, config_.max_tasks_per_sec);
+    cpu_dist_ = std::normal_distribution<double>(config_.cpu_mean, config_.cpu_stddev);
+    ram_dist_ = std::normal_distribution<double>(config_.ram_mean, config_.ram_stddev);
+    duration_dist_ = std::normal_distribution<double>(config_.duration_mean, config_.duration_stddev);
+    arrival_dist_ = std::exponential_distribution<double>(current_rate_);
+    priority_dist_ = std::discrete_distribution<int>(config_.priority_weights.begin(), config_.priority_weights.end());
+}
+
 double WorkloadGenerator::clamp(double val, double min_val, double max_val) const {
     return std::max(min_val, std::min(val, max_val));
 }

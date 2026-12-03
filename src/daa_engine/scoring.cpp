@@ -20,8 +20,9 @@ NodeScore ScoringFunction::compute(const Task& task, const Node& node,
     NodeScore score;
     score.node_id = node.node_id;
     
-    score.carbon_score = normalize_carbon(carbon_intensity, renewable_pct);
-    score.cost_score = normalize_cost(electricity_cost);
+    double pue_factor = (node.power_usage_effectiveness > 0.0) ? node.power_usage_effectiveness : 1.0;
+    score.carbon_score = normalize_carbon(carbon_intensity * pue_factor, renewable_pct);
+    score.cost_score = normalize_cost(electricity_cost * pue_factor);
     score.load_score = normalize_load(node);
     score.deadline_score = compute_deadline_penalty(task, current_time);
     

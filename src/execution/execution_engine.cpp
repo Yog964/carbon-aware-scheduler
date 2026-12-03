@@ -22,36 +22,42 @@ bool ExecutionEngine::schedule_task(Task& task, const std::string& node_id, doub
         task.state = TaskState::RUNNING;
         pending_count_--;
         running_count_++;
+        running_tasks_.insert(&task);
         return true;
     }
     return false;
 }
 
 void ExecutionEngine::update(double current_time) {
-    for (auto& pair : all_tasks_) {
-        auto& task = pair.second;
-        if (task->state == TaskState::RUNNING) {
-            if (current_time >= task->scheduled_time + task->execution_duration) {
-                // Task has completed
-                allocator_.release(*task);
-                task->state = TaskState::COMPLETED;
-                task->completion_time = current_time;
-                running_count_--;
-                completed_count_++;
-            }
+    std::vector<Task*> finished;
+    for (Task* task : running_tasks_) {
+        if (task->state == TaskState::RUNNING &&
+            current_time >= task->scheduled_time + task->execution_duration) {
+            finished.push_back(task);
         }
+    }
+    for (Task* task : finished) {
+        allocator_.release(*task);
+        task->state = TaskState::COMPLETED;
+        task->completion_time = current_time;
+        running_tasks_.erase(task);
+        all_tasks_.erase(task->task_id);
+        running_count_--;
+        completed_count_++;
     }
 }
 
 void ExecutionEngine::fail_task(Task& task) {
     if (task.state == TaskState::RUNNING) {
         allocator_.release(task);
+        running_tasks_.erase(&task);
         running_count_--;
     } else if (task.state == TaskState::QUEUED) {
         pending_count_--;
     }
     
     task.state = TaskState::FAILED;
+    all_tasks_.erase(task.task_id);
     failed_count_++;
 }
 

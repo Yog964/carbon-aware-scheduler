@@ -18,6 +18,7 @@ public:
     void record_scheduling_event();
     void record_task_scheduled(const Task& task);
     void record_task_completed(const Task& task);
+    void record_task_finished(const Task& task);
     void record_task_failed(const Task& task);
     void record_deadline_violation(const Task& task);
     void record_scheduling_time(double time_ms);

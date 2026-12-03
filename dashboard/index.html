@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CarbonGrid</title>
-    <link rel="stylesheet" href="css/style.css?v=9">
+    <link rel="stylesheet" href="css/style.css?v=14">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 </head>
 <body>
@@ -19,6 +19,7 @@
             
             <div class="nav-section-title">MAIN FEATURE</div>
             <div class="nav-item active" onclick="switchView('simulation')" id="nav-simulation"><span>🎮</span> Simulation</div>
+            <div class="nav-item" onclick="switchView('custom-sim')" id="nav-custom-sim"><span>🎛️</span> Guided Auto-DAA</div>
             
             <div class="nav-section-title">COMPONENTS</div>
             <div class="nav-item" onclick="switchView('workloads')" id="nav-workloads"><span>📦</span> Workloads</div>
@@ -149,6 +150,7 @@
             <header>
                 <h1>Simulation Arena</h1>
                 <div class="header-right">
+                    <button class="btn btn-primary btn-sm" onclick="switchView('custom-sim')">🎛️ Custom Nodes &amp; Auto-DAA →</button>
                     <div class="user-profile">👤 Admin ⌄</div>
                 </div>
             </header>
@@ -269,6 +271,486 @@
             </div>
         </div>
 
+        <!-- View: CUSTOM GUIDED AUTO-DAA SIMULATION -->
+        <div id="view-custom-sim" class="view-section" style="display: none;">
+            <header>
+                <h1>Guided Auto-DAA Simulation &amp; Work Sight</h1>
+                <div class="header-right">
+                    <span id="custom-status-badge" class="status-badge">Setup</span>
+                    <div class="user-profile">👤 Admin ⌄</div>
+                </div>
+            </header>
+
+            <div class="dashboard-content">
+                <!-- 3 Presentation Test Cases (auto-collapsed in Step 3 for uncluttered view) -->
+                <div class="demo-cases-section" id="demo-cases-section">
+                    <div class="demo-cases-header">
+                        <h3>🎯 Presentation Demo Test Cases (Long-Running 100k+ Task Presets)</h3>
+                        <span style="font-size:11px; color:#94a3b8;">Each preset runs 100,000+ tasks continuously until stopped — shows positive carbon savings live</span>
+                    </div>
+                    <div class="demo-cases-grid">
+                        <div class="demo-case-card case-1">
+                            <div>
+                                <div class="demo-case-title">Test Case 1: 🌿 Optimal Green Cloud</div>
+                                <div class="demo-case-desc">Balanced 4-region cluster with steady arrival rate. Shows strong carbon reduction while routing both Urgent (Greedy) and Flexible (MCMF) tasks cleanly.</div>
+                            </div>
+                            <div class="demo-case-meta">8 Nodes (64c ea) · 100,000 Tasks @ 8/s · 40% Greedy / 60% MCMF · wC=0.70</div>
+                            <div class="demo-case-actions">
+                                <button class="btn btn-start btn-sm" style="flex:1; justify-content:center;" onclick="runDemoTestCase(1, true)">▶ Run Direct</button>
+                                <button class="btn btn-secondary btn-sm" onclick="runDemoTestCase(1, false)">Load Setup</button>
+                            </div>
+                        </div>
+
+                        <div class="demo-case-card case-2">
+                            <div>
+                                <div class="demo-case-title">Test Case 2: ⚡ Urgent Burst + Carbon</div>
+                                <div class="demo-case-desc">Latency-critical workload where Greedy+Heap handles 65% urgent traffic immediately and MCMF+Dijkstra optimizes the remaining 35% flexible batch.</div>
+                            </div>
+                            <div class="demo-case-meta">10 Nodes (64c ea) · 120,000 Tasks @ 14/s · 65% Greedy / 35% MCMF · wC=0.70</div>
+                            <div class="demo-case-actions">
+                                <button class="btn btn-start btn-sm" style="flex:1; justify-content:center;" onclick="runDemoTestCase(2, true)">▶ Run Direct</button>
+                                <button class="btn btn-secondary btn-sm" onclick="runDemoTestCase(2, false)">Load Setup</button>
+                            </div>
+                        </div>
+
+                        <div class="demo-case-card case-3">
+                            <div>
+                                <div class="demo-case-title">Test Case 3: 🌱 Carbon-First Batch ML</div>
+                                <div class="demo-case-desc">Deferrable batch workload (85% flexible) where MCMF+Dijkstra network flow steers tasks into green US-West &amp; EU-West windows for top CO₂ savings.</div>
+                            </div>
+                            <div class="demo-case-meta">8 Nodes (640c) · 100,000 Tasks @ 10/s · 15% Greedy / 85% MCMF · wC=0.80</div>
+                            <div class="demo-case-actions">
+                                <button class="btn btn-start btn-sm" style="flex:1; justify-content:center;" onclick="runDemoTestCase(3, true)">▶ Run Direct</button>
+                                <button class="btn btn-secondary btn-sm" onclick="runDemoTestCase(3, false)">Load Setup</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3-Step Stepper -->
+                <div class="wizard-stepper">
+                    <div class="step-pill active" id="stepper-1" onclick="goToCustomStep(1)">
+                        <div class="step-num">1</div>
+                        <div>
+                            <div class="step-pill-title">Select Nodes &amp; Specs</div>
+                            <div class="step-pill-sub">Choose count, region, CPU, RAM &amp; PUE</div>
+                        </div>
+                    </div>
+                    <div class="step-pill" id="stepper-2" onclick="goToCustomStep(2)">
+                        <div class="step-num">2</div>
+                        <div>
+                            <div class="step-pill-title">Workload Rate &amp; Requirements</div>
+                            <div class="step-pill-sub">Set arrival rate, task size &amp; urgency mix</div>
+                        </div>
+                    </div>
+                    <div class="step-pill" id="stepper-3" onclick="goToCustomStep(3)">
+                        <div class="step-num">3</div>
+                        <div>
+                            <div class="step-pill-title">Auto-DAA Execution &amp; Work Sight</div>
+                            <div class="step-pill-sub">Live Greedy + MCMF routing &amp; insights</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- STEP 1: NODES SETUP -->
+                <div id="custom-step-1" class="custom-step-panel">
+                    <div class="wizard-toolbar">
+                        <div class="wizard-inline-group">
+                            <label for="custom-node-count">Number of Nodes:</label>
+                            <input type="number" id="custom-node-count" class="wizard-input" value="8" min="1" max="24" style="width:76px;">
+                            <button class="btn btn-primary btn-sm" onclick="generateCustomNodes()">Generate Nodes</button>
+                            <button class="btn btn-secondary btn-sm" onclick="applyNodePreset(4)">4 Small</button>
+                            <button class="btn btn-secondary btn-sm" onclick="applyNodePreset(8)">8 Balanced</button>
+                            <button class="btn btn-secondary btn-sm" onclick="applyNodePreset(12)">12 Multi-Region</button>
+                            <button class="btn btn-secondary btn-sm" onclick="addSingleCustomNode()">+ Add Row</button>
+                        </div>
+                        <div id="cluster-capacity-summary" style="font-size:12px; font-weight:600; color:#1f2937;">
+                            8 Online Nodes · 352 CPU Cores · 736 GB RAM
+                        </div>
+                    </div>
+
+                    <div class="region-ref-grid">
+                        <div class="region-ref-card" style="border-top: 3px solid #10b981;">
+                            <div class="r-head"><span>🟢 US-West</span><span>Cleanest</span></div>
+                            <div class="r-meta">~100–200 gCO₂/kWh · 45–70% Renewables · $0.09–0.14/kWh</div>
+                        </div>
+                        <div class="region-ref-card" style="border-top: 3px solid #34d399;">
+                            <div class="r-head"><span>🟢 EU-West</span><span>Low Carbon</span></div>
+                            <div class="r-meta">~150–280 gCO₂/kWh · 35–55% Renewables · $0.10–0.15/kWh</div>
+                        </div>
+                        <div class="region-ref-card" style="border-top: 3px solid #f59e0b;">
+                            <div class="r-head"><span>🟡 US-East</span><span>Moderate</span></div>
+                            <div class="r-meta">~300–450 gCO₂/kWh · 15–30% Renewables · $0.08–0.12/kWh</div>
+                        </div>
+                        <div class="region-ref-card" style="border-top: 3px solid #ef4444;">
+                            <div class="r-head"><span>🔴 Asia-Pac</span><span>Cheap / High Carbon</span></div>
+                            <div class="r-meta">~500–700 gCO₂/kWh · 8–20% Renewables · $0.05–0.08/kWh</div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="padding:0; overflow:hidden;">
+                        <table class="node-builder-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:45px;">#</th>
+                                    <th>Node ID</th>
+                                    <th>Region</th>
+                                    <th style="width:110px;">CPU (Cores)</th>
+                                    <th style="width:110px;">RAM (GB)</th>
+                                    <th style="width:95px;">PUE</th>
+                                    <th style="width:95px;">Available</th>
+                                    <th style="width:70px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="custom-nodes-tbody"></tbody>
+                        </table>
+                    </div>
+
+                    <div class="wizard-footer">
+                        <span style="font-size:12px; color:#6b7280;">Configure your cloud nodes and capacities first, then proceed to workload requirements.</span>
+                        <button class="btn btn-primary" onclick="goToCustomStep(2)">Next: Workload Rate &amp; Requirements →</button>
+                    </div>
+                </div>
+
+                <!-- STEP 2: WORKLOAD RATE & REQUIREMENTS -->
+                <div id="custom-step-2" class="custom-step-panel" style="display:none;">
+                    <div class="wizard-toolbar">
+                        <div style="font-size:13px; color:#1f2937;">
+                            <strong>Selected Cluster:</strong> <span id="step2-cluster-summary">8 Online Nodes</span>
+                        </div>
+                        <button class="btn btn-secondary btn-sm" onclick="goToCustomStep(1)">← Edit Nodes</button>
+                    </div>
+
+                    <div class="auto-rule-banner">
+                        <div class="rule-box">
+                            <h4>⚡ Automatic Dual-Algorithm Selection</h4>
+                            <p>Each arriving task is evaluated by its <strong>Deadline Slack</strong> = Deadline − (Now + Duration) and current cluster load. No manual algorithm lock needed.</p>
+                        </div>
+                        <div class="rule-box greedy">
+                            <h4>⚡ Fast Path: Greedy + Min-Heap</h4>
+                            <p>Chosen automatically when <strong>Slack ≤ Urgency Threshold</strong> (or when rescuing saturated batch nodes). Instant O(N log N) placement.</p>
+                        </div>
+                        <div class="rule-box mcmf">
+                            <h4>🌱 Carbon Path: MCMF + Dijkstra</h4>
+                            <p>Chosen automatically when <strong>Slack &gt; Urgency Threshold</strong>. Batches flexible tasks into a min-cost flow graph across greener regions &amp; time slots.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-two-col">
+                        <div class="card">
+                            <h3 style="margin-bottom:14px;">Workload Arrival Rate &amp; Scale</h3>
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label>Total Tasks <span class="field-hint">100–1,000,000</span></label>
+                                    <input type="number" id="cw-total-tasks" class="wizard-input" value="100000" min="10" max="1000000">
+                                </div>
+                                <div class="field-group">
+                                    <label>Arrival Rate (tasks/sec) <span class="field-hint">1–500</span></label>
+                                    <input type="number" id="cw-arrival-rate" class="wizard-input" value="10" min="1" max="500">
+                                </div>
+                            </div>
+                            <div class="wizard-inline-group" style="margin-bottom:14px;">
+                                <span style="font-size:11px; color:#6b7280; font-weight:600;">Quick Rate:</span>
+                                <button class="btn btn-secondary btn-sm" onclick="setWorkloadPreset('light')">Light (10/s)</button>
+                                <button class="btn btn-secondary btn-sm" onclick="setWorkloadPreset('moderate')">Moderate (40/s)</button>
+                                <button class="btn btn-secondary btn-sm" onclick="setWorkloadPreset('heavy')">Heavy (150/s)</button>
+                                <button class="btn btn-secondary btn-sm" onclick="setWorkloadPreset('stress')">Stress (350/s)</button>
+                            </div>
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label>Simulation Pacing</label>
+                                    <select id="cw-delay" class="wizard-select">
+                                        <option value="45">Slow (45ms / tick — easy to watch)</option>
+                                        <option value="20" selected>Normal (20ms / tick)</option>
+                                        <option value="5">Fast (5ms / tick)</option>
+                                    </select>
+                                </div>
+                                <div class="field-group">
+                                    <label>MCMF Batch Window <span class="field-hint">tasks/batch</span></label>
+                                    <input type="number" id="cw-batch-window" class="wizard-input" value="8" min="2" max="40">
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label>Urgency Threshold (Slack Cutoff) <span class="field-hint">seconds</span></label>
+                                <input type="number" id="cw-urgency-threshold" class="wizard-input" value="30" min="5" max="180">
+                            </div>
+                            <div class="field-group" style="margin-bottom:0;">
+                                <label>Urgent vs Flexible Mix <span id="cw-urgent-label" style="color:#3b82f6;">40% Urgent (Greedy) / 60% Flexible (MCMF)</span></label>
+                                <input type="range" id="cw-urgent-ratio" min="0" max="100" value="40" oninput="updateUrgentMixLabel()">
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 style="margin-bottom:14px;">Task Resource Requirements &amp; Weights</h3>
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label>Min CPU / Task (Cores)</label>
+                                    <input type="number" id="cw-cpu-min" class="wizard-input" value="2" min="0.5" max="128" step="0.5">
+                                </div>
+                                <div class="field-group">
+                                    <label>Max CPU / Task (Cores)</label>
+                                    <input type="number" id="cw-cpu-max" class="wizard-input" value="8" min="0.5" max="128" step="0.5">
+                                </div>
+                            </div>
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label>Min RAM / Task (GB)</label>
+                                    <input type="number" id="cw-ram-min" class="wizard-input" value="4" min="0.5" max="512" step="0.5">
+                                </div>
+                                <div class="field-group">
+                                    <label>Max RAM / Task (GB)</label>
+                                    <input type="number" id="cw-ram-max" class="wizard-input" value="16" min="0.5" max="512" step="0.5">
+                                </div>
+                            </div>
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label>Min Duration (sec)</label>
+                                    <input type="number" id="cw-dur-min" class="wizard-input" value="6" min="1" max="600">
+                                </div>
+                                <div class="field-group">
+                                    <label>Max Duration (sec)</label>
+                                    <input type="number" id="cw-dur-max" class="wizard-input" value="12" min="1" max="600">
+                                </div>
+                            </div>
+                            <div class="form-grid-2" style="margin-top:4px;">
+                                <div class="field-group">
+                                    <label>Carbon Weight (w₁)</label>
+                                    <input type="number" id="cw-w-carbon" class="wizard-input" value="0.70" min="0" max="1" step="0.05">
+                                </div>
+                                <div class="field-group">
+                                    <label>Cost Weight (w₂)</label>
+                                    <input type="number" id="cw-w-cost" class="wizard-input" value="0.10" min="0" max="1" step="0.05">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label>Load Balance Weight (w₃)</label>
+                                    <input type="number" id="cw-w-load" class="wizard-input" value="0.10" min="0" max="1" step="0.05">
+                                </div>
+                                <div class="field-group" style="margin-bottom:0;">
+                                    <label>Deadline Weight (w₄)</label>
+                                    <input type="number" id="cw-w-deadline" class="wizard-input" value="0.10" min="0" max="1" step="0.05">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="wizard-footer">
+                        <button class="btn btn-secondary" onclick="goToCustomStep(1)">← Back to Nodes</button>
+                        <button class="btn btn-start" onclick="launchCustomSimulation()">▶ Launch Auto-DAA Simulation &amp; Work Sight →</button>
+                    </div>
+                </div>
+
+                <!-- STEP 3: LIVE AUTO-DAA EXECUTION & WORK SIGHT -->
+                <div id="custom-step-3" class="custom-step-panel" style="display:none;">
+                    <div class="wizard-toolbar">
+                        <div class="wizard-inline-group">
+                            <span id="cw-run-progress" style="font-size:13px; font-weight:600; color:#1f2937;">Ready</span>
+                            <span id="cw-batch-buffer" class="status-badge">Batch Buffer: 0 / 8</span>
+                            <div class="view-mode-switch">
+                                <button class="view-mode-btn active" id="cw-btn-mode-dashboard" onclick="setCustomViewMode('dashboard')">📊 Show Dashboard</button>
+                                <button class="view-mode-btn" id="cw-btn-mode-worksight" onclick="setCustomViewMode('worksight')">🔬 Work Sight</button>
+                            </div>
+                        </div>
+                        <div class="wizard-inline-group">
+                            <button class="btn btn-secondary btn-sm" id="cw-btn-toggle-presets" onclick="toggleDemoPresetsInStep3()">🎯 Demo Presets ▾</button>
+                            <button class="btn btn-secondary btn-sm" onclick="goToCustomStep(1)">← Edit Nodes</button>
+                            <button class="btn btn-secondary btn-sm" onclick="goToCustomStep(2)">← Edit Workload</button>
+                            <button id="cw-btn-rerun" class="btn btn-start" onclick="launchCustomSimulation()">▶ Re-Run</button>
+                            <button id="cw-btn-stop" class="btn btn-stop" onclick="stopCustomSimulation()" disabled>⏹ Stop</button>
+                        </div>
+                    </div>
+
+                    <!-- Final Overall Summary Banner (shown & locked after completion/stop) -->
+                    <div id="cw-final-summary" class="final-summary-banner" style="display:none;">
+                        <div class="final-summary-header">
+                            <strong style="font-size:14px; color:#34d399;">✅ Simulation Complete — Overall Final Result</strong>
+                            <span id="cw-final-duration" style="font-size:12px; color:#cbd5e1;"></span>
+                        </div>
+                        <div class="final-summary-grid">
+                            <div class="final-summary-item">
+                                <div class="final-summary-label">Total Carbon Saved</div>
+                                <div class="final-summary-val" id="cw-final-carbon">0%</div>
+                                <div class="final-summary-sub" id="cw-final-carbon-sub"></div>
+                            </div>
+                            <div class="final-summary-item">
+                                <div class="final-summary-label">Auto-DAA Dual-Algorithm Split</div>
+                                <div class="final-summary-val" style="color:#f8fafc;" id="cw-final-split">0 Greedy / 0 MCMF</div>
+                                <div class="final-summary-sub" id="cw-final-split-sub"></div>
+                            </div>
+                            <div class="final-summary-item">
+                                <div class="final-summary-label">Cluster &amp; SLA Summary</div>
+                                <div class="final-summary-val" style="color:#60a5fa;" id="cw-final-sla">0 / 0 Done</div>
+                                <div class="final-summary-sub" id="cw-final-sla-sub"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CLEAN LIVE DASHBOARD VIEW (Important values + Carbon Trend + Circular Regional Distribution) -->
+                    <div id="cw-clean-dashboard-view">
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-card-header"><span>🌱</span> Carbon Saving Till Now</div>
+                                <div class="stat-value" style="color:#059669;" id="cd-carbon-pct">0.0%</div>
+                                <div class="stat-trend"><span class="trend-text" id="cd-carbon-abs">0.00 gCO₂ saved vs baseline</span></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-card-header"><span>📦</span> Total Workloads</div>
+                                <div class="stat-value" id="cd-workloads-total">0</div>
+                                <div class="stat-trend"><span class="trend-text" id="cd-workloads-sub">0 done · 0 running · 0 queued</span></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-card-header"><span>🖥️</span> <span id="cd-load-title">Current Load</span></div>
+                                <div class="stat-value" id="cd-load-pct">0.0%</div>
+                                <div class="stat-trend"><span class="trend-text" id="cd-load-sub">0 active pods</span></div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-card-header"><span>⚡</span> Auto-DAA Split</div>
+                                <div class="stat-value" style="font-size:21px;" id="cd-algo-split">0G / 0M</div>
+                                <div class="stat-trend"><span class="trend-text" id="cd-algo-sub">0.00ms avg · 0 missed</span></div>
+                            </div>
+                        </div>
+
+                        <div class="charts-grid">
+                            <div class="card">
+                                <h3>Carbon Emissions Trend <span style="font-size: 12px; font-weight: normal; color: #6b7280;">gCO₂ (Baseline vs Auto-DAA)</span></h3>
+                                <div class="chart-wrapper">
+                                    <canvas id="cleanEmissionsChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="card">
+                                <h3>Workload Distribution <span style="font-size: 12px; font-weight: normal; color: #6b7280;">By Region</span></h3>
+                                <div class="chart-wrapper">
+                                    <canvas id="cleanRegionPieChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="cd-region-contrib-grid" class="region-contrib-grid"></div>
+                    </div>
+
+                    <!-- DETAILED WORK SIGHT VIEW -->
+                    <div id="cw-worksight-view" style="display:none;">
+                    <!-- Auto-DAA Dual Path Monitor -->
+                    <div class="router-split-grid">
+                        <div class="router-card">
+                            <div class="router-title"><span>🧠 Auto-DAA Classifier</span><span>Slack Cutoff</span></div>
+                            <div class="router-big" id="cw-total-routed">0 Tasks Routed</div>
+                            <div class="router-sub" id="cw-classifier-sub">Evaluating slack ≤ 30s (Greedy) vs &gt; 30s (MCMF)</div>
+                        </div>
+                        <div class="router-card" id="cw-card-greedy">
+                            <div class="router-title"><span>⚡ Fast Path: Greedy + Min-Heap</span><span>Urgent / Rescue</span></div>
+                            <div class="router-big" style="color:#fbbf24;" id="cw-greedy-count">0 Tasks</div>
+                            <div class="router-sub" id="cw-greedy-sub">0.0 gCO₂ emitted via fast path</div>
+                        </div>
+                        <div class="router-card" id="cw-card-mcmf">
+                            <div class="router-title"><span>🌱 Batch Path: MCMF + Dijkstra</span><span>Flexible / Carbon</span></div>
+                            <div class="router-big" style="color:#34d399;" id="cw-mcmf-count">0 Tasks</div>
+                            <div class="router-sub" id="cw-mcmf-sub">0.0 gCO₂ emitted via flow optimization</div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Summary -->
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-card-header"><span>🌱</span> Carbon Savings</div>
+                            <div class="stat-value" id="cw-carbon-pct">0.0%</div>
+                            <div class="stat-trend"><span class="trend-text" id="cw-carbon-abs">0 vs 0 gCO₂ baseline</span></div>
+                        </div>
+                        <div class="stat-card" id="cw-sla-card">
+                            <div class="stat-card-header"><span>✅</span> Completion &amp; SLA</div>
+                            <div class="stat-value" id="cw-sla-pct">0.0%</div>
+                            <div class="stat-trend"><span class="trend-text" id="cw-sla-sub">0 done · 0 missed · 0 failed</span></div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-header"><span>🖥️</span> <span id="cw-load-title">Cluster Load</span></div>
+                            <div class="stat-value" id="cw-avg-cpu">0.0%</div>
+                            <div class="stat-trend"><span class="trend-text" id="cw-exec-counts">0 running · 0 queued · 0 done</span></div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-card-header"><span>⚡</span> Scheduler Speed</div>
+                            <div class="stat-value" id="cw-sched-ms">0.00ms</div>
+                            <div class="stat-trend"><span class="trend-text" id="cw-perf-sub">0.0 tasks/s · 0 missed</span></div>
+                        </div>
+                    </div>
+
+                    <!-- Live Custom Cluster Topology -->
+                    <div class="card" style="background:#0f172a; color:#f8fafc; border:1px solid #334155;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                            <h3 style="margin:0; color:#e2e8f0;" id="cw-topology-title">LIVE CLUSTER WORK SIGHT — YOUR SELECTED NODES</h3>
+                            <span style="font-size:11px; color:#94a3b8;" id="cw-topology-subtitle">Real-time CPU/RAM utilization &amp; carbon intensity per region</span>
+                        </div>
+                        <div id="custom-topology-grid" class="custom-regions-grid"></div>
+                    </div>
+
+                    <!-- Work Sight: Decision Inspector & Charts -->
+                    <div class="worksight-grid">
+                        <div class="card" style="background:#0f172a; color:#e2e8f0; border:1px solid #334155;">
+                            <h3 style="color:#f8fafc; margin-bottom:12px;">Work Sight: Latest Decision &amp; Candidate Scoring</h3>
+                            <div id="cw-latest-decision-box" style="background:#1e293b; border-radius:6px; padding:12px; margin-bottom:14px; font-size:12px; line-height:1.6;">
+                                Waiting for Auto-DAA decisions...
+                            </div>
+                            <div style="font-size:11px; color:#94a3b8; font-weight:700; text-transform:uppercase; margin-bottom:8px;">
+                                Top Candidate Nodes Evaluated (Lower Score = Better)
+                            </div>
+                            <table class="data-table" style="font-size:12px;">
+                                <thead>
+                                    <tr>
+                                        <th>Node</th>
+                                        <th>Region</th>
+                                        <th>Carbon</th>
+                                        <th>Cost</th>
+                                        <th>Load</th>
+                                        <th>Total Score</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cw-candidates-tbody"></tbody>
+                            </table>
+                        </div>
+
+                        <div style="display:flex; flex-direction:column; gap:18px;">
+                            <div class="card">
+                                <h3>Carbon Emissions (Baseline vs Auto-DAA)</h3>
+                                <div class="chart-wrapper" style="height:190px;">
+                                    <canvas id="customEmissionsChart"></canvas>
+                                </div>
+                            </div>
+                            <div class="card">
+                                <h3>Algorithm Split (Greedy vs MCMF)</h3>
+                                <div class="chart-wrapper" style="height:170px;">
+                                    <canvas id="customSplitChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Real Decision Trace Table -->
+                    <div class="card table-container" style="padding:0; overflow:hidden; border:1px solid #334155;">
+                        <div style="padding:14px 18px; background:#0f172a; color:#f8fafc; border-bottom:1px solid #334155; display:flex; justify-content:space-between; align-items:center;">
+                            <h3 style="margin:0; font-size:14px;">Live Auto-DAA Work Sight Log (Real C++ Decisions)</h3>
+                            <span style="font-size:11px; color:#94a3b8;">Latest 30 tasks with algorithm selection reason</span>
+                        </div>
+                        <div class="worksight-scroll">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Task</th>
+                                        <th>Req (CPU/RAM)</th>
+                                        <th>Slack</th>
+                                        <th>Auto-Chosen Path</th>
+                                        <th>Decision Reason</th>
+                                        <th>Assigned Node</th>
+                                        <th>Score</th>
+                                        <th>Carbon</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cw-decisions-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    </div> <!-- end cw-worksight-view -->
+                </div>
+            </div>
+        </div>
+
         <!-- View: DASHBOARD (ANALYTICS) -->
         <div id="view-dashboard" class="view-section" style="display: none;">
             <header>
@@ -335,5 +817,6 @@
     <script src="js/simulation.js"></script>
     <script src="js/websocket.js"></script>
     <script src="js/workloads.js"></script>
+    <script src="js/custom_sim.js?v=6"></script>
 </body>
 </html>

@@ -68,9 +68,13 @@ std::vector<Node*> CloudState::get_nodes_in_region(const std::string& region_id)
 
 std::vector<Node*> CloudState::get_all_nodes() {
     std::vector<Node*> res;
+    res.reserve(nodes_.size());
     for (auto& pair : nodes_) {
         res.push_back(&pair.second);
     }
+    std::sort(res.begin(), res.end(), [](const Node* a, const Node* b) {
+        return a->node_id < b->node_id;
+    });
     return res;
 }
 

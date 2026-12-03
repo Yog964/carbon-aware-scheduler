@@ -4,6 +4,9 @@
 #include "models/task.h"
 #include "models/node.h"
 #include "daa_engine/scoring.h"
+#include "cloud_state/cloud_state.h"
+#include "carbon_engine/carbon_engine.h"
+#include "daa_engine/daa_engine.h"
 
 using namespace carbongrid;
 
@@ -69,12 +72,53 @@ void test_scoring_function() {
     ASSERT_TRUE(score.total_score >= 0.0 && score.total_score <= 1.0, "Total score should be between 0 and 1");
 }
 
+void test_auto_daa_dual_path() {
+    CloudState cloud;
+    cloud.load_node_profiles("data/nodes/node_profiles.csv");
+    cloud.initialize_regions();
+
+    CarbonEngine carbon;
+    carbon.load_carbon_data("data/carbon/carbon_intensity.csv");
+
+    DAAEngine daa(cloud, carbon);
+    daa.set_urgency_threshold(30.0);
+    daa.set_batch_window_size(2);
+
+    Task urgent;
+    urgent.task_id = "t_urgent";
+    urgent.cpu_required = 2.0;
+    urgent.ram_required = 4.0;
+    urgent.execution_duration = 20.0;
+    urgent.deadline = 30.0; // slack = 10 <= 30
+
+    auto u_decs = daa.schedule_auto(urgent, 0.0);
+    ASSERT_TRUE(u_decs.size() == 1 && u_decs[0].success, "Urgent task should schedule immediately");
+    ASSERT_TRUE(u_decs[0].algorithm_used == "Greedy+Heap", "Urgent task should choose Greedy+Heap");
+
+    Task flex1;
+    flex1.task_id = "t_flex1";
+    flex1.cpu_required = 2.0;
+    flex1.ram_required = 4.0;
+    flex1.execution_duration = 20.0;
+    flex1.deadline = 120.0; // slack = 100 > 30
+
+    Task flex2 = flex1;
+    flex2.task_id = "t_flex2";
+
+    auto f1_decs = daa.schedule_auto(flex1, 0.0);
+    ASSERT_TRUE(f1_decs.empty(), "First flexible task should wait in batch buffer");
+    auto f2_decs = daa.schedule_auto(flex2, 0.0);
+    ASSERT_TRUE(f2_decs.size() == 2, "Second flexible task should trigger batch MCMF+Dijkstra");
+    ASSERT_TRUE(f2_decs[0].success && f2_decs[0].algorithm_used == "MCMF+Dijkstra", "Batch path should choose MCMF+Dijkstra");
+}
+
 int main() {
     std::cout << "Running CarbonGrid Unit Tests..." << std::endl;
     
     test_task_slack();
     test_node_allocation();
     test_scoring_function();
+    test_auto_daa_dual_path();
     
     std::cout << "Tests Passed: " << tests_passed << std::endl;
     std::cout << "Tests Failed: " << tests_failed << std::endl;

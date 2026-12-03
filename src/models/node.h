@@ -28,7 +28,7 @@ struct Node {
     std::vector<std::string> running_tasks;
     
     // Environmental
-    double power_usage_effectiveness; // PUE
+    double power_usage_effectiveness = 1.0; // PUE
 
     double cpu_available() const {
         return cpu_capacity - cpu_used;
